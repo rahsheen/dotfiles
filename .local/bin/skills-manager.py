@@ -190,6 +190,11 @@ class Manager:
                    or skill_payload(self.destination(agent, name)) != expected[name]]
         if missing and self.args.check:
             raise Failure('missing, broken, or modified skills: ' + ', '.join(missing))
+        if missing and not shutil.which('npx'):
+            # On a new Coder box the dotfiles run before the template installs Node.
+            print('==> {}: npx not on PATH; skipped. Run skills-install again after Node is installed.'
+                  .format(repo['dir']))
+            return
         if missing:
             for name in repo['skills']:
                 # npx rewrites every selected directory; preserve existing local copies.

@@ -2,6 +2,8 @@
 # Restore declared skills. --check verifies; --dry-run prints the plan.
 set -euo pipefail
 export PATH="$HOME/.local/bin:$PATH"
+# A non-interactive shell (coder dotfiles, rr dev) has no asdf shims, so npx is missing.
+[ -d "$HOME/.asdf/shims" ] && export PATH="$PATH:$HOME/.asdf/shims"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # Avoid an asdf Python shim without a selected Python version.
 if [ -x /usr/bin/python3 ]; then

@@ -175,6 +175,12 @@ class RestoreTest(unittest.TestCase):
         self.invoke()
         self.assertNotEqual((self.home / '.agents/skills/review/SKILL.md').read_text(), 'new upstream content')
 
+    def test_missing_npx_skips_without_failing(self):
+        (self.bin / 'npx').unlink()
+        result = self.invoke(PATH=str(self.bin) + ':/usr/bin:/bin')
+        self.assertIn('npx not on PATH; skipped', result.stdout)
+        self.assertFalse((self.home / '.claude/skills/review').exists())
+
     def test_check_reports_missing_and_modified_without_writes(self):
         self.invoke('--check', success=False)
         self.assertFalse((self.home / 'sources').exists())
