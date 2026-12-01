@@ -358,10 +358,19 @@ done
 # `nvim` on a fresh box opens ready instead of downloading for minutes. The asdf
 # shims are not on PATH in this non-interactive shell; Mason's npm-based servers
 # also need node from them.
-(
+# Its clone progress filled most of Coder's startup log, which overflowed and dropped
+# the lines with real errors, so the output goes to a file.
+NVIM_BOOTSTRAP_LOG="$HOME/.local/state/nvim-bootstrap.log"
+mkdir -p "$(dirname "$NVIM_BOOTSTRAP_LOG")"
+if (
   export PATH="${ASDF_DATA_DIR:-$HOME/.asdf}/shims:$PATH"
   cd "$HOME" && NVIM_BOOTSTRAP=1 nvim --headless "+Lazy! restore" "+MasonToolsInstallSync" +qa
-) || echo "WARN: headless Neovim bootstrap failed; plugins will install on first open."
+) > "$NVIM_BOOTSTRAP_LOG" 2>&1; then
+  echo "OK headless Neovim bootstrap (log: $NVIM_BOOTSTRAP_LOG)"
+else
+  tail -n 20 "$NVIM_BOOTSTRAP_LOG"
+  echo "WARN: headless Neovim bootstrap failed; plugins will install on first open. Log: $NVIM_BOOTSTRAP_LOG"
+fi
 
 # Install FZF if missing
 if [[ -z `command -v fzf` ]]; then
