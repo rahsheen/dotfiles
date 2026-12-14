@@ -277,8 +277,8 @@ else
 fi
 
 # Install confluence-markdown-exporter if missing. It needs Python >= 3.10;
-# Ubuntu 22.04 ships 3.10 at /usr/bin/python3, which is called explicitly because
-# the asdf `python3` shim has no version pinned in .tool-versions and errors out.
+# Ubuntu 22.04 ships 3.10 at /usr/bin/python3. .tool-versions pins `python system`
+# over the csdev pin (3.7.17), so the asdf `python3` shim also resolves to it.
 # No PEP-668 marker on 22.04, so a --user install lands cleanly in ~/.local/bin.
 #
 # Its Atlassian credentials come from CME_AUTH, which push-secrets sets.

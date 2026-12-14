@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Wait for the CI checks on one commit of a PR, with no time cap.
+#
+#   wait-pr-ci <owner/repo> <pr> [sha]     sha defaults to the PR's current head
+#
+# Exit codes:
+#   0  every check run passed (success, neutral, or skipped)
+#   1  a check run failed; the failed runs are printed
+#   3  the PR head moved off <sha> (a new push); wait again on the new head
+#   4  the PR is no longer open
+#   5  no check run registered for <sha> within $WAIT_PR_CI_REGISTER_SECS (default 600)
+#   2  usage error
+#
+# Hand-written loops failed three ways: they exited before GitHub registered
+# checks for a new SHA, stopped at a fixed cap while runs take up to an hour,
+# and kept waiting on an old SHA after a push.
+set -uo pipefail
+
+repo=${1:-}; pr=${2:-}; sha=${3:-}
+if [[ -z $repo || -z $pr ]]; then
+  sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+  exit 2
+fi
+
+interval=${WAIT_PR_CI_INTERVAL:-30}
+register_secs=${WAIT_PR_CI_REGISTER_SECS:-600}
+
+pr_state() { gh pr view "$pr" -R "$repo" --json state,headRefOid -q '.state + " " + .headRefOid'; }
+
+read -r state head < <(pr_state) || { echo "wait-pr-ci: cannot read $repo#$pr" >&2; exit 2; }
+sha=${sha:-$head}
+echo "wait-pr-ci: $repo#$pr at ${sha:0:9}"
+
+start=$SECONDS
+last=""
+while :; do
+  if read -r state head < <(pr_state); then
+    if [[ $state != OPEN ]]; then echo "wait-pr-ci: PR is $state"; exit 4; fi
+    if [[ $head != "$sha"* ]]; then echo "wait-pr-ci: head moved to ${head:0:9} (was ${sha:0:9})"; exit 3; fi
+  fi
+
+  runs=$(gh api "repos/$repo/commits/$sha/check-runs?per_page=100" --paginate \
+    -q '.check_runs[] | [.name, .status, (.conclusion // "")] | @tsv' 2> /dev/null) || runs=""
+
+  if [[ -z $runs ]]; then
+    if (( SECONDS - start > register_secs )); then
+      echo "wait-pr-ci: no check run registered for ${sha:0:9} after ${register_secs}s"
+      exit 5
+    fi
+    sleep "$interval"; continue
+  fi
+
+  total=$(grep -c . <<< "$runs")
+  pending=$(awk -F'\t' '$2 != "completed"' <<< "$runs" | grep -c .)
+  summary="$((total - pending))/$total complete"
+  if [[ $summary != "$last" ]]; then
+    echo "wait-pr-ci: $summary ($(( (SECONDS - start) / 60 )) min)"
+    last=$summary
+  fi
+
+  if (( pending == 0 )); then
+    failed=$(awk -F'\t' '$3 != "success" && $3 != "neutral" && $3 != "skipped" {print "  " $1 ": " $3}' <<< "$runs")
+    if [[ -n $failed ]]; then
+      echo "wait-pr-ci: failed"
+      echo "$failed"
+      exit 1
+    fi
+    echo "wait-pr-ci: all $total passed"
+    exit 0
+  fi
+  sleep "$interval"
+done

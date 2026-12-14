@@ -5,27 +5,34 @@
 Write all prose in ASD-STE100 Simplified Technical English (20/25-word sentence limits).
 This includes chat, PR bodies, Jira comments, and commit messages.
 
-- Put the main point first.
-- Label each factual claim checked (give the command or `file:line`) or inferred.
+- Put the main point first. Answer a question in the fewest lines that answer it. Use a table
+  only to compare three or more items.
+- Label each factual claim checked (give the command or `file:line`) or inferred. A
+  subagent's claim is inferred until you read the code it cites.
 - State a fact one time. Do not restate it in a summary.
 - Do not use filler, hedges, or scene-setting.
 - For options or a design analysis, start with the seams and the real decisions. Put the
   evidence after the recommendation.
 - Resolve decisions in prose. Do not use the multiple-choice question tool.
-- PR body: fill in `.github/PULL_REQUEST_TEMPLATE.md`. The description tells what changed and
+- PR body: fill in the repo's PR template, and put the `/pr` sections (Summary, Evidence, Merge
+  Danger) in its Description. With no repo template, use the `/pr` sections alone. The
+  description tells what changed and
   where, plus what a reviewer cannot get from the diff. Do not add rationale sections or tell
   how you found the problem. Tick a checklist box only when the body shows its evidence: a
   command and its result, or a `file:line`.
 - PR notes and Jira comments: one short paragraph per finding, with a label
   (`Before flag-on:`, `Minor:`).
+- PR replies: first read each thread (`in_reply_to_id`) and skip the threads you answered.
+  Reply only to human reviewers, not to bots.
 - Put a caveat in one place (PR or ticket). Refer to it from the other place.
 
 Do not apply these rules to code, quoted text, or fixed templates.
 
 # Working style
 
-Act on reasonable defaults. Ask only before an irreversible step or when the request is
-truly ambiguous.
+Act on reasonable defaults. Ask before an irreversible step, a truly ambiguous request, or
+work past the ticket (a new lint rule, a cop, a refactor). Push the commits you make for an
+open PR.
 
 # Code
 
@@ -47,7 +54,8 @@ Work rules (Coyote, Jira, `rr`, Confluence) live in `~/roadrunner/CLAUDE.md`, in
 # Dotfiles
 
 - Dotfiles are a public bare repo: git dir `~/.cfg`, work tree `$HOME`. New files need an
-  explicit `git add`. Do not commit secrets.
+  explicit `git add`. Do not commit secrets. Run dotfiles `git` from `$HOME`: from another
+  directory, pathspecs and `ls-files` resolve against that directory.
 - `~/Library/Application Support/coderv2/dotfiles` is a decoy clone. Do not edit it.
 - Put work-only provisioning in `rr dev` (`~/roadrunner/rr-tui`), not in `install.sh` conditionals.
   Exception: `skills-install` checks for a restricted environment (`$CODER` or a marketplace
@@ -58,8 +66,8 @@ Work rules (Coyote, Jira, `rr`, Confluence) live in `~/roadrunner/CLAUDE.md`, in
 Terminal is Ghostty running inside tmux, with OSC 8 hyperlinks working. Use compact
 masked links — `[coyote#123](url)` — rather than bare literal URLs; they render clickable.
 
-The Bash tool runs zsh, not bash:
-- Write `${var}:x`, not `$var:x`. zsh reads `:x` as a modifier.
+The Bash tool runs zsh, not bash. `~/.claude/hooks/zsh-guard.py` blocks `$var:x` and unquoted
+globs in `--flag=` arguments.
 - An unquoted `$var` does not split into words. Use `${=var}`, an array, or `xargs`. Do
   not put a command in a variable.
 - Quote a word that starts with `=`, such as `echo "===="`.

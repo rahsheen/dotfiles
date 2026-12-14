@@ -41,6 +41,10 @@
           {
             "type": "command",
             "command": "rtk hook claude"
+          },
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 ~/.claude/hooks/zsh-guard.py"
           }
         ]
       }
