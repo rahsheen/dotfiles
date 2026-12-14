@@ -80,7 +80,10 @@
     "typescript-lsp@roadrunner-agent-skills": true,
     "ruby-lsp@roadrunner-agent-skills": true,
     "roadrunner-workflow-skills@roadrunner-agent-skills": true,
-    "approved-example-skills@roadrunner-agent-skills": true
+    "approved-example-skills@roadrunner-agent-skills": true,
+    "mattpocock-skills@mattpocock": false,
+    "layered-rails@layered-rails-skills": false,
+    "layered-rails@palkan-skills": false
   },
   "extraKnownMarketplaces": {
     "roadrunner-agent-skills": {
