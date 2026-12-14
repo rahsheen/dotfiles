@@ -62,8 +62,9 @@ Work rules (Coyote, Jira, `rr`, Confluence) live in `~/roadrunner/CLAUDE.md`, in
 
 # Environment
 
-Terminal is Ghostty running inside tmux, with OSC 8 hyperlinks working. Use compact
-masked links — `[coyote#123](url)` — rather than bare literal URLs; they render clickable.
+Terminal is Ghostty running inside tmux, with OSC 8 hyperlinks working. Use masked links,
+not bare URLs; they render clickable. Name each PR and ticket by its title, linked:
+`[coyote#123: <title>](url)`, `[PT-123: <title>](url)`. Give the link and title every time.
 
 The Bash tool runs zsh, not bash. `~/.claude/hooks/zsh-guard.py` blocks `$var:x` and unquoted
 globs in `--flag=` arguments.
