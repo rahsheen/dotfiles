@@ -16,8 +16,7 @@ This includes chat, PR bodies, Jira comments, and commit messages.
 - Resolve decisions in prose. Do not use the multiple-choice question tool.
 - PR body: fill in the repo's PR template, and put the `/pr` sections (Summary, Evidence, Merge
   Danger) in its Description. With no repo template, use the `/pr` sections alone. The
-  description tells what changed and
-  where, plus what a reviewer cannot get from the diff. Do not add rationale sections or tell
+  description tells what changed and where, plus what a reviewer cannot get from the diff. Do not add rationale sections or tell
   how you found the problem. Tick a checklist box only when the body shows its evidence: a
   command and its result, or a `file:line`.
 - PR notes and Jira comments: one short paragraph per finding, with a label
