@@ -24,22 +24,14 @@ cp .tmux* $HOME
 cp .zshrc $HOME
 cp .tool-versions $HOME
 
-# Claude Code user config: CLAUDE.md, RTK.md, settings.json, the rtk PreToolUse
-# hook and the statusline script. Copied here, before skills-install below, so
-# the skills layer on top instead of being overwritten.
-mkdir -p $HOME/.claude
-cp -a .claude/. $HOME/.claude/
-
-# Env shim. Three jobs: put ~/.local/bin on PATH, pick up machine-local secrets
-# that can't live in this public repo (push-secrets writes ~/.zshenv.local), and
-# export the app secrets the Coder template drops in ~/.aws/.env.coder.
+# Env shim. Two jobs: put ~/.local/bin and asdf's shims on PATH, and pick up
+# machine-local secrets that can't live in this public repo (~/.zshenv.local).
 #
 # It goes in .zshenv, not .zshrc, because zsh sources .zshenv for
-# non-interactive shells too — and Claude Code's Bash tool is not an
-# interactive shell, so anything only in .zshrc is invisible to it. That is why
-# PATH is repeated here despite the .zshrc export above: without it, every tool
-# in ~/.local/bin (jira, cme, rtk, claude, herdr) vanishes the moment an agent
-# shells out.
+# non-interactive shells too — and an agent's shell tool is not an interactive
+# shell, so anything only in .zshrc is invisible to it. That is why PATH is
+# repeated here despite the .zshrc export above: without it, every tool in
+# ~/.local/bin vanishes the moment an agent shells out.
 #
 # Appended behind a marker, never overwritten: on macOS ~/.zshenv already holds
 # real secrets, and this script runs there too.
@@ -59,8 +51,7 @@ case ":$PATH:" in
 esac
 
 # asdf's shims as well. .zshrc already adds them, so an interactive shell finds
-# ruby/node/nvim while an agent shelling out finds nothing — and settings.json
-# allow-lists `bundle exec rspec` and `npx vitest`, which then just fail.
+# ruby/node/nvim while an agent shelling out finds nothing.
 __asdf_shims="${ASDF_DATA_DIR:-$HOME/.asdf}/shims"
 if [ -d "$__asdf_shims" ]; then
   case ":$PATH:" in
@@ -70,20 +61,6 @@ if [ -d "$__asdf_shims" ]; then
 fi
 unset __asdf_shims
 
-# NOT `. ~/.aws/.env.coder`: the values are unquoted, and at least one
-# (HELCIM_API_KEY) contains a literal '$', which sourcing would expand and
-# silently corrupt. Assigning via `export "$line"` never rescans the value.
-if [ -r "$HOME/.aws/.env.coder" ]; then
-  while IFS= read -r __env_line; do
-    case "$__env_line" in ''|'#'*) continue ;; esac
-    export "$__env_line"
-  done < "$HOME/.aws/.env.coder"
-  unset __env_line
-fi
-
-# Sourced LAST so it outranks the template. push-secrets writes GITHUB_TOKEN
-# here, and .env.coder carries GitHub names of its own; whichever lands second
-# is the one `gh` and every other consumer actually see.
 [ -r "$HOME/.zshenv.local" ] && . "$HOME/.zshenv.local"
 # <<< dotfiles env shim <<<
 ZSHENV_SHIM
@@ -189,117 +166,6 @@ if [[ -z `command -v tmuxinator` ]]; then
   fi
 fi
 
-# Install the jira CLI if missing. settings.json allow-lists `jira issue *`, and
-# the pr-jira-status and ticket-readiness skills shell out to it, so an agent
-# without this binary silently loses both. macOS has a tap; Linux takes the
-# release tarball, which nests the binary under <name>/bin/jira.
-#
-# Auth is NOT set up here: JIRA_API_TOKEN and ~/.config/.jira/.config.yml carry
-# real credentials and this repo is public. `push-secrets` delivers them.
-if [[ -z `command -v jira` ]]; then
-  case "${unameOut}" in
-    Darwin*)
-      echo "jira CLI is not installed. Installing via brew..."
-      brew install ankitpokhrel/jira-cli/jira-cli;;
-    Linux*)
-      echo "jira CLI is not installed. Installing from GitHub releases..."
-      JIRA_CLI_VERSION="1.7.0"
-      case "$(uname -m)" in
-        x86_64|amd64) JIRA_CLI_ARCH="x86_64";;
-        aarch64|arm64) JIRA_CLI_ARCH="arm64";;
-        *) JIRA_CLI_ARCH="";;
-      esac
-      if [ -z "$JIRA_CLI_ARCH" ]; then
-        echo "ERROR: no jira-cli build for $(uname -m). Skipping."
-      else
-        JIRA_TMP="$(mktemp -d)"
-        if curl -fsSL -o "$JIRA_TMP/jira.tar.gz" \
-             "https://github.com/ankitpokhrel/jira-cli/releases/download/v${JIRA_CLI_VERSION}/jira_${JIRA_CLI_VERSION}_linux_${JIRA_CLI_ARCH}.tar.gz" \
-           && tar -xzf "$JIRA_TMP/jira.tar.gz" -C "$JIRA_TMP"; then
-          JIRA_BIN="$(find "$JIRA_TMP" -type f -name jira -perm -u+x | head -1)"
-          if [ -n "$JIRA_BIN" ]; then
-            install -m 0755 "$JIRA_BIN" "$HOME/.local/bin/jira"
-            echo "Installed jira CLI $(~/.local/bin/jira version 2>/dev/null | head -1)"
-          else
-            echo "ERROR: no jira binary inside the release tarball."
-          fi
-        else
-          echo "ERROR: failed to download or extract jira-cli."
-        fi
-        rm -rf "$JIRA_TMP"
-      fi;;
-  esac
-else
-  echo "jira CLI is already installed."
-fi
-
-# Install pup, the Datadog CLI, if missing. macOS has a tap; Linux takes the
-# pinned release tarball. The site comes from ~/.config/pup/config.yaml.
-#
-# Auth is OAuth, once per machine. On a Coder box, run `pup auth login`, open
-# the printed URL on the Mac, then paste the failed 127.0.0.1 redirect URL
-# back into the prompt.
-if [[ -z `command -v pup` ]]; then
-  case "${unameOut}" in
-    Darwin*)
-      echo "pup is not installed. Installing via brew..."
-      brew tap datadog-labs/pack && brew install datadog-labs/pack/pup;;
-    Linux*)
-      echo "pup is not installed. Installing from GitHub releases..."
-      PUP_VERSION="2.0.1"
-      case "$(uname -m)" in
-        x86_64|amd64) PUP_ARCH="x86_64";;
-        aarch64|arm64) PUP_ARCH="arm64";;
-        *) PUP_ARCH="";;
-      esac
-      if [ -z "$PUP_ARCH" ]; then
-        echo "ERROR: no pup build for $(uname -m). Skipping."
-      else
-        PUP_TMP="$(mktemp -d)"
-        if curl -fsSL -o "$PUP_TMP/pup.tar.gz" \
-             "https://github.com/DataDog/pup/releases/download/v${PUP_VERSION}/pup_${PUP_VERSION}_Linux_${PUP_ARCH}.tar.gz" \
-           && tar -xzf "$PUP_TMP/pup.tar.gz" -C "$PUP_TMP"; then
-          PUP_BIN="$(find "$PUP_TMP" -type f -name pup -perm -u+x | head -1)"
-          if [ -n "$PUP_BIN" ]; then
-            install -m 0755 "$PUP_BIN" "$HOME/.local/bin/pup"
-            echo "Installed pup $(~/.local/bin/pup --version 2>/dev/null | head -1)"
-          else
-            echo "ERROR: no pup binary inside the release tarball."
-          fi
-        else
-          echo "ERROR: failed to download or extract pup."
-        fi
-        rm -rf "$PUP_TMP"
-      fi;;
-  esac
-else
-  echo "pup is already installed."
-fi
-
-# Install confluence-markdown-exporter if missing. It needs Python >= 3.10;
-# Ubuntu 22.04 ships 3.10 at /usr/bin/python3. .tool-versions pins `python system`
-# over the csdev pin (3.7.17), so the asdf `python3` shim also resolves to it.
-# No PEP-668 marker on 22.04, so a --user install lands cleanly in ~/.local/bin.
-#
-# Its Atlassian credentials come from CME_AUTH, which push-secrets sets.
-if [[ -z `command -v cme` ]]; then
-  case "${unameOut}" in
-    Darwin*)
-      echo "cme is not installed. Installing via pip..."
-      python3 -m pip install --user --quiet --no-warn-script-location \
-        confluence-markdown-exporter || echo "ERROR: cme install failed.";;
-    Linux*)
-      echo "cme is not installed. Installing via pip..."
-      if [[ -z `command -v pip3` ]] && ! /usr/bin/python3 -m pip --version > /dev/null 2>&1; then
-        sudo apt-get install -y -qq python3-pip
-      fi
-      /usr/bin/python3 -m pip install --user --quiet --no-warn-script-location \
-        confluence-markdown-exporter || echo "ERROR: cme install failed.";;
-  esac
-else
-  echo "cme is already installed."
-fi
-
 # Install lazygit if missing. macOS takes the homebrew-core bottle; Linux has no
 # apt package before Ubuntu 23.10, so it takes the release tarball. The asset URL
 # is resolved from the API rather than pinned because upstream has changed the
@@ -358,7 +224,7 @@ done
 # `nvim` on a fresh box opens ready instead of downloading for minutes. The asdf
 # shims are not on PATH in this non-interactive shell; Mason's npm-based servers
 # also need node from them.
-# Its clone progress filled most of Coder's startup log, which overflowed and dropped
+# Its clone progress filled most of a remote workspace's startup log, which overflowed and dropped
 # the lines with real errors, so the output goes to a file.
 NVIM_BOOTSTRAP_LOG="$HOME/.local/state/nvim-bootstrap.log"
 mkdir -p "$(dirname "$NVIM_BOOTSTRAP_LOG")"
@@ -393,9 +259,7 @@ fi
 # Install rtk if missing. macOS takes the homebrew-core bottle; Linux takes the
 # vendor installer, which resolves the latest release, verifies the SHA-256 and
 # handles the target split (x86_64 ships musl, aarch64 ships gnu). It lands in
-# ~/.local/bin, already on PATH from above. The PreToolUse hook wrapper
-# (~/.claude/hooks/rtk-hook.sh) no-ops where rtk is absent, so a failed install
-# degrades to unfiltered output rather than breaking every Bash call.
+# ~/.local/bin, already on PATH from above.
 if [[ -z `command -v rtk` ]]; then
   case "${unameOut}" in
     Darwin*)
@@ -405,7 +269,7 @@ if [[ -z `command -v rtk` ]]; then
       echo "rtk is not installed. Installing from GitHub releases..."
       curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/master/install.sh | sh;;
     *)
-      echo "rtk is not installed and no install method is known for ${unameOut}. Skipping (hook will no-op).";;
+      echo "rtk is not installed and no install method is known for ${unameOut}. Skipping.";;
   esac
 else
   echo "rtk is already installed."
@@ -436,34 +300,6 @@ else
   echo "Herdr is already installed."
 fi
 
-
-# Herdr's Claude integration: a SessionStart hook that reports session refs, so
-# Claude panes resume their conversations after a herdr server restart. Its
-# settings.json entry is deliberately untracked: herdr matches it by absolute
-# path, so a committed /Users/... entry would break on Coder and duplicate.
-if [[ -n `command -v herdr` ]]; then
-  herdr integration install claude || echo "ERROR: could not install the Herdr Claude integration."
-fi
-
-# Install Claude Code if missing (native installer, lands in ~/.local/bin)
-if [[ -z `command -v claude` ]]; then
-  echo "Claude Code is not installed. Running installation..."
-
-  if command -v curl > /dev/null; then
-    curl -fsSL https://claude.ai/install.sh | bash
-
-    if [ $? -eq 0 ]; then
-      echo "Claude Code installed successfully."
-    else
-      echo "ERROR: Claude Code installation failed."
-    fi
-  else
-    echo "ERROR: 'curl' command is not found. Cannot download Claude Code installer."
-  fi
-else
-  echo "Claude Code is already installed ($(claude --version))."
-fi
-
 if [[ -z `command -v jq` ]]; then
   case "${unameOut}" in
     Darwin*) brew install jq || echo "ERROR: jq install failed." ;;
@@ -476,9 +312,38 @@ if [[ -z `command -v jq` ]]; then
   esac
 fi
 
-# Skills for each agent harness on PATH, so this runs after the harness installs.
-# Design: ~/.config/skills/README.md.
-if ! "$HOME/.local/bin/skills-install"; then
-  echo "ERROR: skills-install failed." >&2
-  exit 1
+# Codex: the global AGENTS.md, then skills, each by its repo's own Codex method.
+mkdir -p "$HOME/.codex"
+ln -sfn "$HOME/.config/agents/AGENTS.md" "$HOME/.codex/AGENTS.md"
+if [[ -n `command -v codex` ]]; then
+  (
+    # npx comes from asdf's shims, which this non-interactive shell lacks.
+    export PATH="$PATH:${ASDF_DATA_DIR:-$HOME/.asdf}/shims"
+    # Fails when the marketplace is already added; the plugin step below still runs.
+    codex plugin marketplace add mattpocock/skills > /dev/null 2>&1
+    codex plugin add mattpocock-skills@mattpocock \
+      || echo "ERROR: could not install Matt Pocock's skills for Codex."
+    npx -y skills add palkan/layered-rails-skills --skill layered-rails -a codex -g -y \
+      || echo "ERROR: could not install layered-rails for Codex."
+  )
+  if [[ -n `command -v herdr` ]]; then
+    HERDR_SKILL="$HOME/.agents/skills/herdr/SKILL.md"
+    mkdir -p "$(dirname "$HERDR_SKILL")"
+    if herdr --skill > "$HERDR_SKILL.tmp" 2> /dev/null && head -1 "$HERDR_SKILL.tmp" | grep -qx -- '---'; then
+      mv "$HERDR_SKILL.tmp" "$HERDR_SKILL"
+    else
+      rm -f "$HERDR_SKILL.tmp"
+      echo "WARN: this herdr has no --skill; skipping the herdr skill for Codex."
+    fi
+  fi
+else
+  echo "Codex is not installed; skipping Codex skills."
+fi
+
+# Machine-specific overlay from a private repo, if this machine has one.
+if [ -x "$HOME/.dotfiles-local/install" ]; then
+  if ! "$HOME/.dotfiles-local/install"; then
+    echo "ERROR: overlay install failed." >&2
+    exit 1
+  fi
 fi

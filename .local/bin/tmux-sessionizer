@@ -1,12 +1,22 @@
 #!/usr/bin/env bash
 
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/tmux-sessionizer"
+
 if [[ $# -eq 1 ]]; then
     selected=$1
     key="enter" # Default behavior for manual arguments
 else
+    dirs=(~/.config ~/Development ~/Development/*)
+    # One more search root (glob allowed) per line, for machine-specific trees.
+    if [[ -f "$CONF/dirs" ]]; then
+        while IFS= read -r line; do
+            [[ -z $line || $line == \#* ]] && continue
+            for d in ${line/#\~/$HOME}; do [[ -d $d ]] && dirs+=("$d"); done
+        done < "$CONF/dirs"
+    fi
     # We use --expect to capture the key press
-    result=$(find ~/.config ~/roadrunner ~/roadrunner/* ~/workspaces ~/Development ~/Development/* \
-        -mindepth 1 -maxdepth 4 -type d -prune -a ! -name "node_modules" | \
+    result=$(find "${dirs[@]}" \
+        -mindepth 1 -maxdepth 4 -type d -prune -a ! -name "node_modules" 2> /dev/null | \
         fzf --expect=ctrl-o)
     
     # Extract the key pressed (first line) and the path (second line)
@@ -21,13 +31,10 @@ fi
 selected_name=$(echo "$selected" | rev | cut -d'/' -f-3 | rev | tr . _)
 tmux_running=$(pgrep tmux)
 
-# --- THE LOGIC CHANGE ---
-# Only run tmuxinator if we DID NOT press ctrl-o
-if [[ "$key" == "ctrl-o" ]]; then
-    if [[ "$selected" == ~/roadrunner/coyote/* ]] || [[ "$selected" == ~/roadrunner/lyra/* ]]; then
-        tmuxinator start roadrunner_dev "$(basename "$selected")"
-        exit 0
-    fi
+# ctrl-o hands the path to an optional hook (for example, a tmuxinator layout).
+# The hook exits 0 when it opened the session, nonzero to fall through.
+if [[ "$key" == "ctrl-o" && -x "$CONF/ctrl-o" ]] && "$CONF/ctrl-o" "$selected"; then
+    exit 0
 fi
 
 # Standard session logic follows...

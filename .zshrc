@@ -176,7 +176,3 @@ fi
 
 # Load local-only secrets if the file exists
 [[ -f ~/.zlocal ]] && source ~/.zlocal
-
-### MANAGED BY RANCHER DESKTOP START (DO NOT EDIT)
-export PATH="/Users/rahsheenporter/.rd/bin:$PATH"
-### MANAGED BY RANCHER DESKTOP END (DO NOT EDIT)
