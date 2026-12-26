@@ -1,0 +1,7 @@
+# command	mac_kind	mac_package	windows_kind	windows_package
+git	formula	git	winget	Git.Git
+gh	formula	gh	winget	GitHub.cli
+rg	formula	ripgrep	winget	BurntSushi.ripgrep.MSVC
+jq	formula	jq	winget	jqlang.jq
+codex	cask	codex	native	https://chatgpt.com/codex/install.ps1
+claude	cask	claude-code	winget	Anthropic.ClaudeCode

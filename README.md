@@ -1,99 +1,104 @@
-## Generate an SSH key
-https://docs.github.com/en/authentication/connecting-to-github-with-ssh/generating-a-new-ssh-key-and-adding-it-to-the-ssh-agent
-
-## Add your new SSH key
-
-https://docs.github.com/en/authentication/connecting-to-github-with-ssh/adding-a-new-ssh-key-to-your-github-account
-
-## Configure your system and clone this repo 
-
-https://www.atlassian.com/git/tutorials/dotfiles
-
-This README is based on the popular "Bare Git Repository" method described in the Atlassian tutorial. You can copy the content below into a `README.md` file in your repository.
-
----
-
 # Dotfiles
 
-This repository uses the "Bare Git Repository" method to manage dotfiles without extra tooling or symlinks. It allows you to track files directly in your `$HOME` directory while keeping the Git metadata in a separate side-folder.
+Prepare a personal Mac or Windows computer for Codex and Claude Code.
+Use the same repository on both computers.
 
-## Quick Setup (New Machine)
+Checked: [packages.tsv](.config/dotfiles/packages.tsv) selects Git, GitHub CLI, ripgrep, jq, Codex, and Claude Code.
+Checked: [skills.tsv](.config/dotfiles/skills.tsv) selects eleven personal skills at a fixed commit.
 
-To install these dotfiles onto a new system, run the following commands:
+## Get the files
 
-```bash
-# 1. Clone the repo as a bare repository into a hidden folder
-git clone --bare <YOUR-GIT-REPO-URL> $HOME/.cfg
+Install Git before cloning. On Mac, install [Homebrew](https://docs.brew.sh/Installation) for missing packages.
+On Windows, install [WinGet](https://learn.microsoft.com/en-us/windows/package-manager/winget) if it is unavailable.
+Open a new terminal after installing prerequisites.
 
-# 2. Define a temporary alias for the current session
-alias config='/usr/bin/git --git-dir=$HOME/.cfg/ --work-tree=$HOME'
+Mac:
 
-# 3. Attempt to checkout the files
+```sh
+git clone --bare git@github.com:rahsheen/dotfiles.git "$HOME/.cfg"
+config() { git --git-dir="$HOME/.cfg" --work-tree="$HOME" "$@"; }
 config checkout
-
-# 4. If step 3 fails with errors like "The following untracked working tree files would be overwritten", 
-# it means you have existing config files. Back them up and try again:
-mkdir -p .config-backup && \
-config checkout 2>&1 | egrep "\s+\." | awk {'print $1'} | \
-xargs -I{} mv {} .config-backup/{}
-
-# 5. Checkout again after moving conflicting files
-config checkout
-
-# 6. Hide untracked files so 'config status' only shows files you care about
 config config --local status.showUntrackedFiles no
-
-# 6.5 Explicitly set the core.worktree configuration variable in the bare repository's config file to help
-# tools like vim-fugitive 
-/usr/bin/git --git-dir=$HOME/.cfg config --local core.worktree $HOME
-
-# 7. Add the alias to your .bashrc or .zshrc for future use
-echo "alias config='/usr/bin/git --git-dir=\$HOME/.cfg/ --work-tree=\$HOME'" >> $HOME/.bashrc
-
 ```
 
-## How to Use
+Windows PowerShell:
 
-Instead of using the standard `git` command, use the `config` alias to manage your dotfiles.
+```powershell
+git clone --bare git@github.com:rahsheen/dotfiles.git "$HOME/.cfg"
+function config { & git "--git-dir=$HOME/.cfg" "--work-tree=$HOME" @args }
+config checkout
+config config --local status.showUntrackedFiles no
+```
 
-### Check status
+Use [GitHub HTTPS cloning](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) if SSH authentication is unavailable.
+If checkout reports conflicts, back up the listed files before retrying. Do not force checkout.
 
-```bash
+## Set up the agents
+
+Run the installer for your platform.
+
+Mac:
+
+```sh
+bash ~/install.sh
+```
+
+Windows PowerShell:
+
+```powershell
+& "$HOME/install.ps1"
+```
+
+If Windows blocks scripts, use a process-only policy override for a reviewed script:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$HOME/install.ps1"
+```
+
+Checked: both installers back up differing instructions and skill directories before replacing them.
+Find the backup path in the installer output. Backups are stored under `~/.local/share/dotfiles/backups`.
+
+Checked: these entry points restore shared instructions and complete selected skill directories for both agents.
+Keep plugin management separate; existing plugins are neither removed nor disabled.
+Review any existing plugin that supplies the same skills before adding standalone copies.
+
+Open a new terminal after setup. Run `gh auth login`, then start `codex` and `claude` to sign in.
+For Codex details, read [CLI setup](https://learn.chatgpt.com/docs/codex/cli).
+For Claude Code details, read [native setup](https://code.claude.com/docs/en/setup).
+
+## Keep private setup separate
+
+Run an optional private overlay only when wanted:
+
+```sh
+bash ~/.dotfiles-local/install
+```
+
+```powershell
+& "$HOME/.dotfiles-local/install.ps1"
+```
+
+Provide `~/.dotfiles-local/install` on Mac or `~/.dotfiles-local/install.ps1` on Windows.
+Keep private tools, configuration, and credentials outside this public repository.
+
+## Maintain the setup
+
+Use the `config` function from the checkout instructions to inspect and commit dotfiles.
+Run it from the home directory. Add new paths explicitly.
+
+```sh
 config status
-
+config add .config/dotfiles/packages.tsv
+config diff --cached
 ```
 
-### Add a new file
+Pull dotfiles changes and run the installer again.
+Review upstream skill changes before editing commit pins in `skills.tsv`.
+Keep package upgrades separate from setup. Use the package manager or the agent's supported updater.
+Keep credentials, sessions, local backups, and downloaded skill snapshots out of commits.
 
-```bash
-config add .vimrc
-config commit -m "Add vimrc"
+Checked: on Linux, [install.sh](install.sh) runs the existing Unix setup.
+On Mac, run `bash ~/.config/dotfiles/install-legacy.sh` from home if you need the full Unix setup.
+Manage Unity, WSL, runtimes, databases, and containers through each project's instructions.
 
-```
-
-### Push changes
-
-```bash
-config push
-
-```
-
-### Pull updates
-
-```bash
-config pull
-
-```
-
-## Starting from Scratch (Initialization)
-
-If you are creating a new dotfiles repo from scratch:
-
-1. Create the bare repo: `git init --bare $HOME/.cfg`
-2. Set the alias: `alias config='/usr/bin/git --git-dir=$HOME/.cfg/ --work-tree=$HOME'`
-3. Ignore untracked files: `config config --local status.showUntrackedFiles no`
-4. Add the alias to your `.bashrc` or `.zshrc`.
-
-## Credits
-
-This workflow was popularized by [Nicola Paolucci via Atlassian](https://www.atlassian.com/git/tutorials/dotfiles) and originally shared by Hacker News user `StreakyCobra`.
+For configuration paths, checks, and recovery, read the [setup notes](.config/dotfiles/setup.md).
